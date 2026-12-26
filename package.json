@@ -4,7 +4,7 @@
   "description": "Fast, zero-LLM, deterministic visual layout bug catcher CLI for AI coding agents.",
   "type": "module",
   "bin": {
-    "rectlint": "./dist/cli.js"
+    "rectlint": "dist/cli.js"
   },
   "files": [
     "dist",
