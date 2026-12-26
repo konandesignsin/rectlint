@@ -116,4 +116,5 @@ npm test
 
 ## License
 
-[MIT](./LICENSE) © 2026 Konan Designs
+[MIT](./LICENSE) © 2026 Niyaz N 
+
