@@ -1,0 +1,41 @@
+{
+  "name": "rectlint",
+  "version": "0.1.0",
+  "description": "Fast, zero-LLM, deterministic visual layout bug catcher CLI for AI coding agents.",
+  "type": "module",
+  "bin": {
+    "rectlint": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "SKILL.md",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/smoke.test.ts"
+  },
+  "keywords": [
+    "layout",
+    "lint",
+    "playwright",
+    "cli",
+    "agents",
+    "css",
+    "wcag",
+    "responsive"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "playwright-core": "^1.49.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2"
+  }
+}
