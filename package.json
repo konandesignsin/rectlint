@@ -17,8 +17,18 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/smoke.test.ts"
+    "test": "tsup tests/smoke.test.ts --format esm --platform node --target node18 --out-dir .test-dist --clean && node --test .test-dist/smoke.test.js",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/konandesignsin/rectlint.git"
+  },
+  "homepage": "https://github.com/konandesignsin/rectlint#readme",
+  "bugs": {
+    "url": "https://github.com/konandesignsin/rectlint/issues"
+  },
+  "author": "Konan Designs",
   "keywords": [
     "layout",
     "lint",
