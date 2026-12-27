@@ -18,7 +18,7 @@ const USAGE = `rectlint - deterministic visual layout bug catcher
 
 Usage:
   rectlint <url-or-file> [options]
-  rectlint init [--claude] [--agents] [--force]
+  rectlint init [--claude] [--agents] [--lint-only] [--design-only] [--force]
 
 Options:
   --agent              Compact token-efficient output for AI coding agents
@@ -105,6 +105,8 @@ function runInit(): never {
       options: {
         claude: { type: 'boolean', default: false },
         agents: { type: 'boolean', default: false },
+        'lint-only': { type: 'boolean', default: false },
+        'design-only': { type: 'boolean', default: false },
         force: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -130,6 +132,8 @@ function runInit(): never {
     const result = installSkills({
       claude: parsed.values.claude,
       agents: parsed.values.agents,
+      lintOnly: parsed.values['lint-only'],
+      designOnly: parsed.values['design-only'],
       force: parsed.values.force,
     });
     process.stdout.write(formatInitResult(result));

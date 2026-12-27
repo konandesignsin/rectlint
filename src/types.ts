@@ -3,8 +3,10 @@ export type RuleId =
   | 'CLIPPED_TEXT'
   | 'OVERLAP'
   | 'BROKEN_IMAGE'
+  | 'INTERCEPTED_CLICK'
   | 'TAP_TARGET'
-  | 'LOW_CONTRAST';
+  | 'LOW_CONTRAST'
+  | 'ASPECT_DISTORTION';
 
 export type Severity = 'error' | 'warn';
 

@@ -22,7 +22,7 @@ Use `rectlint` after creating or modifying HTML, CSS, or frontend components to 
    ```text
    RULE | [viewport] selector | delta | detail | FIX: hint
    ```
-4. Fix every reported error (`OVERFLOW_X`, `CLIPPED_TEXT`, `OVERLAP`, `BROKEN_IMAGE`) and address warnings (`TAP_TARGET`, `LOW_CONTRAST`) in the source files.
+4. Fix every reported error (`OVERFLOW_X`, `CLIPPED_TEXT`, `OVERLAP`, `BROKEN_IMAGE`, `INTERCEPTED_CLICK`) and address warnings (`TAP_TARGET`, `LOW_CONTRAST`, `ASPECT_DISTORTION`) in the source files.
 5. Re-run `npx rectlint <url-or-html-file> --agent` and loop until the first line is `RECTLINT_PASS` and the exit code is `0`.
 
 ## Exit Codes

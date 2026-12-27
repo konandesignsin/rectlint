@@ -771,6 +771,135 @@ export function runLayoutChecks(ctx: CheckContext): LayoutIssue[] {
     }
   }
 
+  // 7. INTERCEPTED_CLICK (error)
+  const clickTargetSelector =
+    'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"]';
+  const clickTargets = Array.from(document.querySelectorAll(clickTargetSelector));
+  for (const el of clickTargets) {
+    if (el.hasAttribute('hidden')) continue;
+    if (el.matches(':disabled')) continue;
+    if (!isEffectivelyVisible(el)) continue;
+    if (isVisuallyHidden(el)) continue;
+
+    const style = window.getComputedStyle(el);
+    if (style.pointerEvents === 'none') continue;
+
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+
+    let hitRect: DOMRect = rect;
+    if (style.display === 'inline') {
+      const clientRects = Array.from(el.getClientRects()).filter(
+        (r) => r.width > 0 && r.height > 0
+      );
+      if (clientRects.length > 1) {
+        const inViewport = clientRects.find((r) => {
+          const rcx = r.left + r.width / 2;
+          const rcy = r.top + r.height / 2;
+          return rcx >= 0 && rcx < innerWidth && rcy >= 0 && rcy < window.innerHeight;
+        });
+        if (!inViewport) continue;
+        hitRect = inViewport;
+      }
+    }
+
+    const cx = hitRect.left + hitRect.width / 2;
+    const cy = hitRect.top + hitRect.height / 2;
+    if (cx < 0 || cx >= innerWidth || cy < 0 || cy >= window.innerHeight) continue;
+
+    // Skip controls whose center is clipped outside an ancestor overflow/scroll box.
+    let clippedByAncestor = false;
+    let ancestor = el.parentElement;
+    while (ancestor && ancestor.tagName !== 'HTML' && ancestor.tagName !== 'BODY') {
+      const aStyle = window.getComputedStyle(ancestor);
+      const clipsX = isOverflowClippingX(aStyle.overflowX);
+      const clipsY = isOverflowClippingX(aStyle.overflowY);
+      if (clipsX || clipsY) {
+        const aRect = ancestor.getBoundingClientRect();
+        if (
+          (clipsX && (cx < aRect.left || cx > aRect.right)) ||
+          (clipsY && (cy < aRect.top || cy > aRect.bottom))
+        ) {
+          clippedByAncestor = true;
+          break;
+        }
+      }
+      ancestor = ancestor.parentElement;
+    }
+    if (clippedByAncestor) continue;
+
+    const hit = document.elementFromPoint(cx, cy);
+    if (hit) {
+      if (hit === el || el.contains(hit)) continue;
+      if (hit.tagName === 'LABEL' && hit.contains(el)) continue;
+      if (
+        hit.tagName === 'LABEL' &&
+        el.id &&
+        isSafeId(el.id) &&
+        hit.getAttribute('for') === el.id
+      ) {
+        continue;
+      }
+      if (window.getComputedStyle(hit).pointerEvents === 'none') continue;
+    }
+
+    const selTarget = buildSelector(el);
+    const blockerSel = hit ? buildSelector(hit) : 'null';
+    const rx = Math.round(cx);
+    const ry = Math.round(cy);
+
+    issues.push({
+      rule: 'INTERCEPTED_CLICK',
+      severity: 'error',
+      viewport: viewportWidth,
+      colorScheme,
+      selector: selTarget,
+      message: hit
+        ? `Click target center is intercepted by ${blockerSel}.`
+        : `Click target center hit null at (${rx},${ry}).`,
+      detail: hit
+        ? `${selTarget} blocked by ${blockerSel} at (${rx},${ry})`
+        : `${selTarget} hit null at (${rx},${ry})`,
+      delta: hit ? 'blocked' : 'null',
+      hint: 'Adjust z-index, reposition the overlapping element, or add pointer-events: none to decorative overlays',
+      rect: toDocRect(hitRect),
+    });
+  }
+
+  // 8. ASPECT_DISTORTION (warn)
+  for (const img of images) {
+    if (!img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0) continue;
+    if (!isEffectivelyVisible(img)) continue;
+    if (isVisuallyHidden(img)) continue;
+
+    const rect = img.getBoundingClientRect();
+    if (rect.width < 24 || rect.height < 24) continue;
+
+    const objectFit = window.getComputedStyle(img).objectFit;
+    if (objectFit === 'cover' || objectFit === 'contain' || objectFit === 'scale-down') {
+      continue;
+    }
+
+    const naturalRatio = img.naturalWidth / img.naturalHeight;
+    const renderedRatio = rect.width / rect.height;
+    const ratioDelta = Math.max(naturalRatio / renderedRatio, renderedRatio / naturalRatio) - 1;
+    if (ratioDelta > 0.2) {
+      const pct = Math.round(ratioDelta * 100);
+      issues.push({
+        rule: 'ASPECT_DISTORTION',
+        severity: 'warn',
+        viewport: viewportWidth,
+        colorScheme,
+        selector: buildSelector(img),
+        message: `Image aspect ratio is distorted by ${pct}% (${naturalRatio.toFixed(2)}:1 natural vs ${renderedRatio.toFixed(2)}:1 rendered).`,
+        detail: `natural ${naturalRatio.toFixed(2)}:1 (${img.naturalWidth}x${img.naturalHeight}) vs rendered ${renderedRatio.toFixed(2)}:1 (${Math.round(rect.width)}x${Math.round(rect.height)}px)`,
+        delta: `+${pct}%`,
+        hint: 'Add object-fit: cover/contain or adjust width/height to preserve natural aspect ratio',
+        rect: toDocRect(rect),
+      });
+    }
+  }
+
   return issues;
 }
 
@@ -829,7 +958,7 @@ export function annotateIssues(issues: LayoutIssue[]): void {
     const tag = document.createElement('div');
     tag.textContent = `#${i + 1} ${issue.rule}`;
     const placeInsideTop = y < 22;
-    const labelLeft = Math.max(0, Math.min(x, docWidth - 150)) - x;
+    const labelLeft = Math.max(0, Math.min(x, docWidth - 180)) - x;
     tag.style.cssText = [
       'position: absolute',
       `top: ${placeInsideTop ? '2px' : '-20px'}`,

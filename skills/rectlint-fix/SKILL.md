@@ -24,13 +24,15 @@ Verify and fix real visual layout bugs immediately after frontend edits using de
 4. **Map each finding back to source**:
    - Use the selector's tag, `#id`, `.class` tokens, and `detail` text (e.g. `src="..."`, colors, dimensions) to locate the exact component, template, or CSS rule.
    - Use the pixel `delta` and `[viewport]` tag (`[375px]`, `[1440px]`, `[375px dark]`) to identify which media query, spacing token, or fixed dimension causes the fault.
-5. **Fix the underlying CSS or markup** — never hide bugs with blanket `overflow: hidden` on `body`/`html`:
+5. **Fix the underlying CSS or markup** — never hide bugs with blanket `overflow: hidden` on `body`/`html` or brittle `!important` hacks:
    - `OVERFLOW_X` (error): replace fixed `width`/`min-width` with `max-width: 100%`, `min-width: 0` on flex/grid children, responsive wrapping, or `overflow-x: auto` on an intentional scroller.
    - `CLIPPED_TEXT` (error): allow wrapping, remove tight fixed `height`, increase container space, or use `text-overflow: ellipsis` / `-webkit-line-clamp` when truncation is intentional.
    - `OVERLAP` (error): remove colliding negative margins, fix grid/flex placement, or increase spacing between siblings.
    - `BROKEN_IMAGE` (error): fix the asset path/URL or provide a valid fallback asset.
+   - `INTERCEPTED_CLICK` (error): adjust `z-index`, move the blocking overlay out of the hit area, or add `pointer-events: none` to decorative layers.
    - `TAP_TARGET` (warn, `<= 480px`): raise control size or padding to at least `40x40px`.
    - `LOW_CONTRAST` (warn): adjust text or background color to meet WCAG AA (`>= 4.5:1` normal, `>= 3.0:1` large `>= 24px` or `>= 18.66px` bold).
+   - `ASPECT_DISTORTION` (warn): add `object-fit: cover`/`contain` or adjust `width`/`height` so rendered ratio stays within 20% of the image's natural ratio.
 6. **Re-run and bound the loop** — re-run the exact same `npx rectlint` command after applying fixes.
    - Stop immediately on exit code `0` (`RECTLINT_PASS`).
    - Stop after **3 total fix attempts**. Do not loop endlessly.

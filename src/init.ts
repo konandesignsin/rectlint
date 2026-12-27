@@ -8,18 +8,31 @@ Usage:
   rectlint init [options]
 
 Options:
-  --claude    Install into .claude/skills/ only
-  --agents    Install into .agents/skills/ only
-  --force     Overwrite existing modified skill files
-  -h, --help  Show this help message
+  --claude       Install into .claude/skills/ only
+  --agents       Install into .agents/skills/ only
+  --lint-only    Install verification skills only (fix, audit, pr-gate, triage)
+  --design-only  Install design skills only (design, craft)
+  --force        Overwrite existing modified skill files
+  -h, --help     Show this help message
 
-By default, installs skills/rectlint-* into both .agents/skills/ and .claude/skills/.
+By default, installs all 6 skills/rectlint-* into both .agents/skills/ and .claude/skills/.
 Existing modified files are never overwritten unless --force is passed.
 `;
+
+const LINT_SKILLS = new Set([
+  'rectlint-audit',
+  'rectlint-fix',
+  'rectlint-pr-gate',
+  'rectlint-triage',
+]);
+
+const DESIGN_SKILLS = new Set(['rectlint-craft', 'rectlint-design']);
 
 export interface InitOptions {
   claude: boolean;
   agents: boolean;
+  lintOnly: boolean;
+  designOnly: boolean;
   force: boolean;
   cwd?: string;
 }
@@ -95,10 +108,31 @@ function toPosixPath(value: string): string {
   return value.split(path.sep).join('/');
 }
 
+function filterSkillDirs(
+  skillNames: string[],
+  options: Pick<InitOptions, 'lintOnly' | 'designOnly'>
+): string[] {
+  if (!options.lintOnly && !options.designOnly) {
+    return skillNames;
+  }
+
+  const selected = skillNames.filter(
+    (name) =>
+      (options.lintOnly && LINT_SKILLS.has(name)) ||
+      (options.designOnly && DESIGN_SKILLS.has(name))
+  );
+
+  if (selected.length === 0) {
+    throw new Error('No matching rectlint-* skills found for the selected filter flags.');
+  }
+
+  return selected;
+}
+
 export function installSkills(options: InitOptions): InitResult {
   const cwd = options.cwd ?? process.cwd();
   const sourceSkillsDir = getBundledSkillsDir();
-  const skillNames = listSkillDirs(sourceSkillsDir);
+  const skillNames = filterSkillDirs(listSkillDirs(sourceSkillsDir), options);
   const targetDirs = resolveTargetDirs(options);
 
   const entries: InstallEntry[] = [];

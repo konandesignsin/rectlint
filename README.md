@@ -2,7 +2,7 @@
 
 # RECTLINT
 
-**Give your coding agent eyes—without paying for vision tokens.**
+**Anti-slop frontend design + deterministic DOM verification for AI coding agents.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/konandesignsin/rectlint/ci.yml?branch=main&style=flat-square&label=CI&color=111111&labelColor=f4f4f5)](https://github.com/konandesignsin/rectlint/actions/workflows/ci.yml)
 [![Dependencies](https://img.shields.io/badge/dependencies-1-111111?style=flat-square&labelColor=f4f4f5)](./package.json)
@@ -19,9 +19,10 @@
 
 ## Why rectlint
 
+- **Complete design + verification suite** — pairs anti-slop design & craft skills (`rectlint-design`, `rectlint-craft`) with deterministic DOM verification skills (`rectlint-fix`, `rectlint-audit`, `rectlint-pr-gate`, `rectlint-triage`) so agents build intentional UI and prove it renders cleanly.
 - **Zero LLM cost** — pure deterministic DOM geometry and WCAG math running locally in headless Chromium. No vision API calls, no flaky screenshot guesses, no per-turn token burn.
 - **Zero browser bloat** — single runtime dependency (`playwright-core`). Auto-detects system Chrome or Edge before falling back to Playwright Chromium, reusing one browser instance across viewports.
-- **Zero false-positive noise** — every rule skips intentional CSS patterns (`text-overflow: ellipsis`, `sr-only`, sticky/fixed/absolute elements, `pointer-events: none`, inline links inside `<p>`/`<li>`, and text layered over `background-image`).
+- **Zero false-positive noise** — every rule skips intentional CSS patterns (`text-overflow: ellipsis`, `sr-only`, sticky/fixed/absolute elements, `pointer-events: none`, inline links inside `<p>`/`<li>`, `object-fit: cover|contain|scale-down`, and text layered over `background-image`).
 
 ## Quick Start
 
@@ -42,33 +43,39 @@ npx rectlint demo/broken.html --agent
 Exact `--agent` output from `demo/broken.html` (exit code `1`):
 
 ```text
-RECTLINT_FAIL | 7 errors | 3 warnings | 2 scans
+RECTLINT_FAIL | 9 errors | 5 warnings | 2 scans
 OVERFLOW_X | [375px] div#benchmark-strip | +105px | right=480px > viewport=375px (doc scrollWidth=480px) | FIX: Use max-width: 100%, remove fixed width/min-width, or wrap in overflow-x: auto
 CLIPPED_TEXT | [375px] div#release-ticker | +106px | horizontal overflow 106px > 3px threshold (box 210x32px) | FIX: Allow wrapping, increase container size, or add text-overflow: ellipsis if intentional
 OVERLAP | [375px] div#plan-sla-note | 285x18px | div#plan-price-row collides with div#plan-sla-note (285x18px > 6px) | FIX: Remove negative margin, fix grid placement, or increase spacing between siblings
 BROKEN_IMAGE | [375px] img#dashboard-preview | 0x0 natural | src="./assets/missing-preview.png" naturalWidth=0 | FIX: Verify the image path/URL responds cleanly or provide a fallback
 TAP_TARGET | [375px] button#copy-cmd-btn | 28x28px | size 28x28px < 40x40px | FIX: Increase width/height or padding to at least 40x40px
 LOW_CONTRAST | [375px] p#billing-footnote | 2.06:1 | #b4b4bc on #ffffff (2.06:1 < 4.5:1) | FIX: Adjust text or background color to achieve >= 4.5:1 contrast
+INTERCEPTED_CLICK | [375px] button#claim-credit-btn | blocked | button#claim-credit-btn blocked by div#hero-promo-scrim at (93,518) | FIX: Adjust z-index, reposition the overlapping element, or add pointer-events: none to decorative overlays
+ASPECT_DISTORTION | [375px] img#attestation-seal | +100% | natural 2.00:1 (200x100) vs rendered 1.00:1 (120x120px) | FIX: Add object-fit: cover/contain or adjust width/height to preserve natural aspect ratio
 CLIPPED_TEXT | [1440px] div#release-ticker | +106px | horizontal overflow 106px > 3px threshold (box 210x32px) | FIX: Allow wrapping, increase container size, or add text-overflow: ellipsis if intentional
 OVERLAP | [1440px] div#plan-sla-note | 390x18px | div#plan-price-row collides with div#plan-sla-note (390x18px > 6px) | FIX: Remove negative margin, fix grid placement, or increase spacing between siblings
 BROKEN_IMAGE | [1440px] img#dashboard-preview | 0x0 natural | src="./assets/missing-preview.png" naturalWidth=0 | FIX: Verify the image path/URL responds cleanly or provide a fallback
 LOW_CONTRAST | [1440px] p#billing-footnote | 2.06:1 | #b4b4bc on #ffffff (2.06:1 < 4.5:1) | FIX: Adjust text or background color to achieve >= 4.5:1 contrast
+INTERCEPTED_CLICK | [1440px] button#claim-credit-btn | blocked | button#claim-credit-btn blocked by div#hero-promo-scrim at (473,484) | FIX: Adjust z-index, reposition the overlapping element, or add pointer-events: none to decorative overlays
+ASPECT_DISTORTION | [1440px] img#attestation-seal | +100% | natural 2.00:1 (200x100) vs rendered 1.00:1 (120x120px) | FIX: Add object-fit: cover/contain or adjust width/height to preserve natural aspect ratio
 ```
 
 When `--screenshot` is enabled, annotated PNGs are saved per viewport and color scheme under `.rectlint/` (for example `.rectlint/375.png`, `.rectlint/1440.png`, and `.rectlint/375-dark.png` with `--dark`).
 
 ## Agent Skills
 
-Install the 4-skill pack into your project with one command (zero extra dependencies):
+Install the 6-skill design + deterministic DOM verification pack into your project (zero extra dependencies):
 
 ```bash
-# Install into both .agents/skills/ and .claude/skills/
+# Install all 6 skills into both .agents/skills/ and .claude/skills/
 npx rectlint init
 
-# Or target a single location / overwrite modified files
-npx rectlint init --claude
-npx rectlint init --agents
-npx rectlint init --force
+# Filter by target directory or skill subset
+npx rectlint init --claude        # .claude/skills/ only
+npx rectlint init --agents        # .agents/skills/ only
+npx rectlint init --design-only   # rectlint-design + rectlint-craft
+npx rectlint init --lint-only     # fix, audit, pr-gate, triage
+npx rectlint init --force         # overwrite existing modified files
 ```
 
 Or install via the cross-agent skills CLI:
@@ -77,14 +84,16 @@ Or install via the cross-agent skills CLI:
 npx skills add konandesignsin/rectlint
 ```
 
-| Skill | Trigger | What it does |
-| --- | --- | --- |
-| `rectlint-fix` | Auto after UI/CSS edits | Runs `--agent`, maps selectors + pixel deltas to source, fixes CSS/markup, loops up to 3 times |
-| `rectlint-audit` | Manual | Read-only sweep across `375px`, `768px`, and `1440px` in light + `--dark` mode, grouped by severity |
-| `rectlint-pr-gate` | Manual (`disable-model-invocation: true`) | Checks `git diff` for changed routes/views, runs rectlint, fails on regressions |
-| `rectlint-triage` | Manual | Investigates suspected false positives before changing CSS so intentional UI stays intact |
+| Skill | Category | Trigger | What it does |
+| --- | --- | --- | --- |
+| `rectlint-design` | Design | New UI / redesign | Writes a design contract, bans AI-slop clichés, enforces plain-English microcopy, hands off to `rectlint` |
+| `rectlint-craft` | Design | Polish pass | Enforces `4px`/`8px` rhythm, `45–75ch` measure, dark-mode hierarchy, reduced motion, focus rings, subtraction pass |
+| `rectlint-fix` | Verify | Auto after UI/CSS edits | Runs `--agent`, maps selectors + pixel deltas to source, fixes root CSS/markup, loops up to 3 times |
+| `rectlint-audit` | Verify | Manual | Read-only sweep across `375px`, `768px`, and `1440px` in light + `--dark` mode, grouping layout bugs and craft notes |
+| `rectlint-pr-gate` | Verify | Manual (`disable-model-invocation: true`) | Checks `git diff` for changed routes/views, runs `rectlint`, fails pre-PR checks on regressions |
+| `rectlint-triage` | Verify | Manual | Investigates suspected false positives before changing CSS so intentional UI stays intact |
 
-Default install targets: `.agents/skills/` (Cursor, Codex, Copilot, Gemini CLI) and `.claude/skills/` (Claude Code). Existing modified files are preserved unless `--force` is passed. The legacy root [`SKILL.md`](./SKILL.md) remains available for single-file setups.
+Default install targets: `.agents/skills/` (Cursor, Codex, Copilot, Gemini CLI) and `.claude/skills/` (Claude Code). Existing modified files are preserved unless `--force` is passed. The legacy root [`SKILL.md`](./SKILL.md) remains intact for single-file setups.
 
 ## Rules
 
@@ -94,8 +103,10 @@ Default install targets: `.agents/skills/` (Cursor, Codex, Copilot, Gemini CLI) 
 | `CLIPPED_TEXT` | `error` | Direct text overflows `overflow: hidden\|clip` by `> 3px` | Ignores `text-overflow: ellipsis`, `-webkit-line-clamp`, `sr-only` / visually-hidden elements, and deep negative `text-indent` |
 | `OVERLAP` | `error` | Visible siblings collide by `> 6px` on both X and Y | Ignores `position: absolute\|fixed\|sticky`, `pointer-events: none`, SVG internals, visually-hidden nodes, and uses `getClientRects()` for inline flow |
 | `BROKEN_IMAGE` | `error` | Visible `<img>` with `complete && naturalWidth === 0` | Ignores hidden or zero-size images |
+| `INTERCEPTED_CLICK` | `error` | In-viewport interactive control whose center hits `null` or an unrelated element via `elementFromPoint` | Ignores offscreen/overflow-clipped centers, disabled/`pointer-events: none` targets, target descendants (icons/spans), ancestor `<label>`/`label[for]`, and `pointer-events: none` hit nodes |
 | `TAP_TARGET` | `warn` | Interactive control `< 40x40px` (`viewport <= 480px` only) | Ignores inline `<a>` links inside `<p>` or `<li>`, hidden inputs, and checkboxes/radios inside `>= 40x40px` labels |
 | `LOW_CONTRAST` | `warn` | Text vs effective background below WCAG AA (`4.5:1` normal, `3.0:1` large/bold) | Skips any element with a non-`none` `backgroundImage` between the text and its opaque background; skips disabled controls |
+| `ASPECT_DISTORTION` | `warn` | Loaded visible `<img>` (`>= 24x24px`) with natural vs rendered ratio delta `> 20%` | Skips `object-fit: cover`, `contain`, and `scale-down`, unloaded images, and icons `< 24px` |
 
 ## CLI Flags
 
