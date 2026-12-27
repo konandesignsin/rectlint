@@ -23,28 +23,28 @@
 - **Zero LLM cost** — pure deterministic DOM geometry and WCAG math running locally in headless Chromium. No vision API calls, no flaky screenshot guesses, no per-turn token burn.
 - **Zero browser bloat** — single runtime dependency (`playwright-core`). Auto-detects system Chrome or Edge before falling back to Playwright Chromium, reusing one browser instance across viewports.
 - **Zero false-positive noise** — every rule skips intentional CSS patterns (`text-overflow: ellipsis`, `sr-only`, sticky/fixed/absolute elements, `pointer-events: none`, inline links inside `<p>`/`<li>`, `object-fit: cover|contain|scale-down`, and text layered over `background-image`).
-
 ## Quick Start
 
+Run directly against any local dev server, HTML file, or URL (no repo clone needed):
+
 ```bash
-npm install
-npm run build
-
-# Human-readable terminal report
-npx rectlint demo/broken.html
-
-# Save annotated full-page screenshots to .rectlint/375.png and .rectlint/1440.png
-npx rectlint demo/broken.html --screenshot
-
 # Compact, token-efficient output for AI coding agents
-npx rectlint demo/broken.html --agent
+npx rectlint http://localhost:3000 --agent
 
 # Include opt-in anti-slop DOM craft warnings
-npx rectlint demo/broken.html --craft --agent
-```
+npx rectlint http://localhost:3000 --craft --agent
 
-Exact `--agent` output from `demo/broken.html` (exit code `1`):
+# Save annotated full-page screenshots to .rectlint/
+npx rectlint http://localhost:3000 --screenshot
 
+# Install the 10-skill pack into .agents/skills/ and .claude/skills/
+npx rectlint init
+
+git clone [https://github.com/konandesignsin/rectlint](https://github.com/konandesignsin/rectlint) && cd rectlint
+npm install && npm run build
+npx rectlint demo/broken.html --agent
+
+``` 
 ```text
 RECTLINT_FAIL | 9 errors | 5 warnings | 2 scans
 OVERFLOW_X | [375px] div#benchmark-strip | +105px | right=480px > viewport=375px (doc scrollWidth=480px) | FIX: Use max-width: 100%, remove fixed width/min-width, or wrap in overflow-x: auto
