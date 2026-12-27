@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { launchBrowser, NoBrowserError, NO_BROWSER_MESSAGE } from './browser.js';
 import { annotateIssues, runLayoutChecks } from './checks.js';
 import { formatAgent, formatHuman, formatJson } from './format.js';
+import { formatInitResult, INIT_USAGE, installSkills } from './init.js';
 import type {
   ColorScheme,
   LayoutIssue,
@@ -17,6 +18,7 @@ const USAGE = `rectlint - deterministic visual layout bug catcher
 
 Usage:
   rectlint <url-or-file> [options]
+  rectlint init [--claude] [--agents] [--force]
 
 Options:
   --agent              Compact token-efficient output for AI coding agents
@@ -93,7 +95,56 @@ async function waitForPageReady(page: import('playwright-core').Page): Promise<v
   });
 }
 
+function runInit(): never {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: process.argv.slice(3),
+      allowPositionals: true,
+      strict: true,
+      options: {
+        claude: { type: 'boolean', default: false },
+        agents: { type: 'boolean', default: false },
+        force: { type: 'boolean', default: false },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+    });
+  } catch (err) {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n\n${INIT_USAGE}`);
+    process.exit(2);
+  }
+
+  if (parsed.values.help) {
+    process.stdout.write(INIT_USAGE);
+    process.exit(0);
+  }
+
+  if (parsed.positionals.length > 0) {
+    process.stderr.write(
+      `Unexpected argument(s): ${parsed.positionals.join(' ')}\n\n${INIT_USAGE}`
+    );
+    process.exit(2);
+  }
+
+  try {
+    const result = installSkills({
+      claude: parsed.values.claude,
+      agents: parsed.values.agents,
+      force: parsed.values.force,
+    });
+    process.stdout.write(formatInitResult(result));
+    process.exit(0);
+  } catch (err) {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(2);
+  }
+}
+
 async function main(): Promise<void> {
+  if (process.argv[2] === 'init') {
+    runInit();
+  }
+
   let parsed;
   try {
     parsed = parseArgs({

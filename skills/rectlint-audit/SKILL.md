@@ -1,0 +1,57 @@
+---
+name: rectlint-audit
+description: "Run a read-only visual layout audit across mobile (375px), tablet (768px), and desktop (1440px) in both light and dark modes, group findings by severity, and output a concise report without modifying code until approved. When to use: when the user explicitly asks for a layout audit, responsive sweep, accessibility contrast/tap-target review, or dark-mode check before deciding on fixes. When NOT to use: automatically after edits when fixes are expected (use rectlint-fix), pre-PR git diff gating (use rectlint-pr-gate), or root-causing a suspected false positive (use rectlint-triage)."
+---
+
+# rectlint-audit
+
+Perform a comprehensive, non-destructive layout sweep across breakpoints and color schemes, then wait for user approval before touching any source code.
+
+## Guardrail
+
+**Do NOT edit source files during an audit.** Only inspect, measure, group, and recommend.
+
+## Workflow
+
+1. **Confirm target(s)** — resolve the local `.html` file path(s) or running dev server URL(s). If multiple routes were requested, scan each one in sequence.
+2. **Run the full sweep** (3 breakpoints × 2 color schemes = 6 scans per target):
+   ```bash
+   npx rectlint <url-or-html-file> --viewports 375,768,1440 --dark --agent
+   ```
+   Use `--json` instead of `--agent` when aggregating many routes or counting unique selectors across viewports. Add `--screenshot` only if the user asked for annotated PNGs in `.rectlint/`.
+3. **Handle exit code `2`** — report invalid target, unreachable server, or missing browser error verbatim and stop. (Exit codes `0` and `1` both produce valid audit reports.)
+4. **Deduplicate and group findings by severity**:
+   - **Errors** (fail build, exit `1`): `OVERFLOW_X`, `CLIPPED_TEXT`, `OVERLAP`, `BROKEN_IMAGE`.
+   - **Warnings** (advisory, exit `0`): `TAP_TARGET` (`<= 480px` only), `LOW_CONTRAST` (WCAG AA).
+   - Collapse identical `rule + selector` findings that appear in multiple viewports into one row listing affected tags (e.g. `[375px, 768px, 375px dark]`).
+   - Flag dark-mode-only regressions explicitly (issues appearing only in `dark` scans).
+5. **Note likely false positives without dismissing them** — if a finding matches an intentional pattern (carousel, decorative overlap, gradient/image text, visually hidden label), tag it `needs triage` and mention `rectlint-triage`.
+
+## Report Format
+
+Output a concise markdown report:
+
+```markdown
+### rectlint Audit — `<target>`
+- Scans: `375px, 768px, 1440px` × `light, dark` (6 scans)
+- Summary: `<N>` errors, `<M>` warnings (exit code `<0|1>`)
+
+#### Errors
+| Rule | Selector | Viewports | Worst Delta | Detail |
+| --- | --- | --- | --- | --- |
+
+#### Warnings
+| Rule | Selector | Viewports | Worst Delta | Detail |
+| --- | --- | --- | --- | --- |
+
+#### Suggested Priority
+1. Highest-impact errors (e.g. mobile `OVERFLOW_X`, `BROKEN_IMAGE`, `OVERLAP`).
+2. Remaining errors, then warnings (`LOW_CONTRAST` in dark mode, `TAP_TARGET`).
+3. Items flagged `needs triage` for `rectlint-triage`.
+```
+
+If there are zero findings, report a clean pass (`0 errors, 0 warnings across 6 scans`).
+
+## Next Step
+
+End by asking whether the user wants to proceed with fixing all issues, errors only, or triaging specific warnings first. Do not make edits until approved.

@@ -9,6 +9,7 @@
   "files": [
     "dist",
     "SKILL.md",
+    "skills",
     "README.md"
   ],
   "engines": {

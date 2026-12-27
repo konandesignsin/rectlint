@@ -57,16 +57,34 @@ LOW_CONTRAST | [1440px] p#billing-footnote | 2.06:1 | #b4b4bc on #ffffff (2.06:1
 
 When `--screenshot` is enabled, annotated PNGs are saved per viewport and color scheme under `.rectlint/` (for example `.rectlint/375.png`, `.rectlint/1440.png`, and `.rectlint/375-dark.png` with `--dark`).
 
-## Give Your Coding Agent Eyes
+## Agent Skills
 
-Drop [`SKILL.md`](./SKILL.md) into your agent's skill or rules location so it runs `npx rectlint <url> --agent` after frontend edits and loops until `RECTLINT_PASS`.
+Install the 4-skill pack into your project with one command (zero extra dependencies):
 
-| Agent | Location |
-| --- | --- |
-| **Claude Code** | `.claude/skills/rectlint/SKILL.md` or `~/.claude/skills/rectlint/SKILL.md` |
-| **Cursor** | `.cursor/rules/rectlint.mdc` (copy contents of `SKILL.md`) |
-| **Codex** | `.agents/skills/rectlint/SKILL.md` (or reference from `AGENTS.md`) |
-| **Antigravity** | `.agents/skills/rectlint/SKILL.md` or `~/.gemini/antigravity/skills/rectlint/SKILL.md` |
+```bash
+# Install into both .agents/skills/ and .claude/skills/
+npx rectlint init
+
+# Or target a single location / overwrite modified files
+npx rectlint init --claude
+npx rectlint init --agents
+npx rectlint init --force
+```
+
+Or install via the cross-agent skills CLI:
+
+```bash
+npx skills add konandesignsin/rectlint
+```
+
+| Skill | Trigger | What it does |
+| --- | --- | --- |
+| `rectlint-fix` | Auto after UI/CSS edits | Runs `--agent`, maps selectors + pixel deltas to source, fixes CSS/markup, loops up to 3 times |
+| `rectlint-audit` | Manual | Read-only sweep across `375px`, `768px`, and `1440px` in light + `--dark` mode, grouped by severity |
+| `rectlint-pr-gate` | Manual (`disable-model-invocation: true`) | Checks `git diff` for changed routes/views, runs rectlint, fails on regressions |
+| `rectlint-triage` | Manual | Investigates suspected false positives before changing CSS so intentional UI stays intact |
+
+Default install targets: `.agents/skills/` (Cursor, Codex, Copilot, Gemini CLI) and `.claude/skills/` (Claude Code). Existing modified files are preserved unless `--force` is passed. The legacy root [`SKILL.md`](./SKILL.md) remains available for single-file setups.
 
 ## Rules
 
