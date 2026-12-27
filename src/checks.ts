@@ -3,6 +3,7 @@ import type { ColorScheme, LayoutIssue } from './types.js';
 export interface CheckContext {
   viewportWidth: number;
   colorScheme: ColorScheme;
+  craft?: boolean;
 }
 
 /**
@@ -10,7 +11,7 @@ export interface CheckContext {
  * All helpers live strictly inside this function so bundling never breaks serialization.
  */
 export function runLayoutChecks(ctx: CheckContext): LayoutIssue[] {
-  const { viewportWidth, colorScheme } = ctx;
+  const { viewportWidth, colorScheme, craft = false } = ctx;
   const innerWidth = window.innerWidth;
   const issues: LayoutIssue[] = [];
 
@@ -900,6 +901,296 @@ export function runLayoutChecks(ctx: CheckContext): LayoutIssue[] {
     }
   }
 
+  // Opt-in anti-slop craft checks (--craft)
+  if (craft) {
+    // 9. WIDE_MEASURE (warn, desktop >= 1024px only)
+    if (viewportWidth >= 1024) {
+      const paragraphs = Array.from(document.querySelectorAll('p'));
+      for (const p of paragraphs) {
+        if (!isEffectivelyVisible(p)) continue;
+        if (isVisuallyHidden(p)) continue;
+
+        const text = (p.textContent || '').replace(/\s+/g, ' ').trim();
+        if (text.length < 120) continue;
+
+        const rect = p.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+
+        const style = window.getComputedStyle(p);
+        const fontSize = parseFloat(style.fontSize || '16');
+        if (fontSize <= 0) continue;
+
+        const contentWidth =
+          rect.width -
+          parseFloat(style.paddingLeft || '0') -
+          parseFloat(style.paddingRight || '0') -
+          parseFloat(style.borderLeftWidth || '0') -
+          parseFloat(style.borderRightWidth || '0');
+        const chApprox = fontSize * 0.55;
+        const thresholdPx = chApprox * 85;
+
+        if (contentWidth > thresholdPx) {
+          const estCh = Math.round(contentWidth / chApprox);
+          issues.push({
+            rule: 'WIDE_MEASURE',
+            severity: 'warn',
+            viewport: viewportWidth,
+            colorScheme,
+            selector: buildSelector(p),
+            message: `Paragraph line measure (~${estCh}ch) exceeds 85ch on ${viewportWidth}px desktop.`,
+            detail: `width ${Math.round(contentWidth)}px (~${estCh}ch > 85ch threshold, ${text.length} chars)`,
+            delta: `~${estCh}ch`,
+            hint: 'Constrain prose width with max-width: 65ch (recommended 45-75ch)',
+            rect: toDocRect(rect),
+          });
+        }
+      }
+    }
+
+    // 10. TINY_TEXT (warn)
+    const BADGE_CLASS_RE = /(?:^|[-_])(badge|pill|chip|tag|kicker|eyebrow)(?:$|[-_])/i;
+    function isCraftBadgeOrCode(el: Element): boolean {
+      if (el.closest('sup, sub, code, pre, kbd, samp, [role="status"]')) return true;
+      let current: Element | null = el;
+      let depth = 0;
+      while (current && current.tagName !== 'BODY' && depth < 3) {
+        for (let i = 0; i < current.classList.length; i += 1) {
+          if (BADGE_CLASS_RE.test(current.classList[i])) return true;
+        }
+        current = current.parentElement;
+        depth += 1;
+      }
+      return false;
+    }
+
+    const bodyTextEls = Array.from(document.querySelectorAll('p, li, td, dd'));
+    for (const el of bodyTextEls) {
+      if (!isEffectivelyVisible(el)) continue;
+      if (isVisuallyHidden(el)) continue;
+      if (isCraftBadgeOrCode(el)) continue;
+
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const words = text.split(/\s+/).filter(Boolean);
+      if (words.length < 2) continue;
+
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+
+      const style = window.getComputedStyle(el);
+      const fontSize = parseFloat(style.fontSize || '16');
+      if (fontSize <= 0) continue;
+
+      if (fontSize < 11.95) {
+        const sizeStr = Number.isInteger(fontSize) ? `${fontSize}px` : `${fontSize.toFixed(1)}px`;
+        issues.push({
+          rule: 'TINY_TEXT',
+          severity: 'warn',
+          viewport: viewportWidth,
+          colorScheme,
+          selector: buildSelector(el),
+          message: `Body text font-size (${sizeStr}) is below 12px minimum.`,
+          detail: `font-size ${sizeStr} < 12px (${words.length} words)`,
+          delta: sizeStr,
+          hint: 'Increase body text font-size to at least 12px (14-16px recommended)',
+          rect: toDocRect(rect),
+        });
+        continue;
+      }
+
+      if (el.tagName === 'P') {
+        const contentHeight =
+          rect.height -
+          parseFloat(style.paddingTop || '0') -
+          parseFloat(style.paddingBottom || '0') -
+          parseFloat(style.borderTopWidth || '0') -
+          parseFloat(style.borderBottomWidth || '0');
+        if (contentHeight > fontSize * 1.8 && style.lineHeight !== 'normal') {
+          const lineHeightPx = parseFloat(style.lineHeight);
+          if (!Number.isNaN(lineHeightPx) && lineHeightPx > 0) {
+            const ratio = lineHeightPx / fontSize;
+            if (ratio < 1.25) {
+              const ratioStr = ratio.toFixed(2);
+              issues.push({
+                rule: 'TINY_TEXT',
+                severity: 'warn',
+                viewport: viewportWidth,
+                colorScheme,
+                selector: buildSelector(el),
+                message: `Multi-line paragraph line-height (${ratioStr}) is below 1.25.`,
+                detail: `line-height ${ratioStr} (${lineHeightPx.toFixed(1)}px / ${fontSize.toFixed(1)}px) < 1.25`,
+                delta: `${ratioStr}x`,
+                hint: 'Increase paragraph line-height to 1.5-1.65 for comfortable reading',
+                rect: toDocRect(rect),
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // 11. FONT_SOUP (warn, once per viewport if > 3 distinct primary font families)
+    const fontFamilies = new Set<string>();
+    for (const el of allElements) {
+      if (el.tagName === 'HTML' || el.tagName === 'BODY') continue;
+      if (CONTRAST_SKIP_TAGS.has(el.tagName)) continue;
+      if (el.namespaceURI === 'http://www.w3.org/2000/svg') continue;
+      if (!isEffectivelyVisible(el)) continue;
+      if (isVisuallyHidden(el)) continue;
+      if (hasDirectNonEmptyText(el).length === 0) continue;
+
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+
+      const rawFamily = window.getComputedStyle(el).fontFamily || '';
+      const primary = (rawFamily.split(',')[0] || '')
+        .trim()
+        .replace(/^['"]+|['"]+$/g, '')
+        .toLowerCase();
+      if (primary) {
+        fontFamilies.add(primary);
+      }
+    }
+
+    if (fontFamilies.size > 3) {
+      const sortedFonts = Array.from(fontFamilies).sort();
+      issues.push({
+        rule: 'FONT_SOUP',
+        severity: 'warn',
+        viewport: viewportWidth,
+        colorScheme,
+        selector: 'body',
+        message: `Page uses ${sortedFonts.length} distinct primary font families (recommended <= 3).`,
+        detail: `${sortedFonts.length} distinct families (> 3): ${sortedFonts.join(', ')}`,
+        delta: `${sortedFonts.length} fonts`,
+        hint: 'Consolidate to 1-2 display/UI families plus at most 1 monospace family',
+        rect: { x: 4, y: 4, width: Math.max(4, innerWidth - 8), height: 48 },
+      });
+    }
+
+    // 12. MISSING_FOCUS_RING (warn, up to 25 visible interactive controls)
+    const prevScrollX = window.scrollX;
+    const prevScrollY = window.scrollY;
+    const prevActive = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusTargets = Array.from(
+      document.querySelectorAll('a[href], button, input:not([type="hidden"]), select, textarea')
+    );
+
+    try {
+      let checkedCount = 0;
+      for (const el of focusTargets) {
+        if (checkedCount >= 25) break;
+        if (!(el instanceof HTMLElement)) continue;
+        if (el.hasAttribute('hidden')) continue;
+        if (el.matches(':disabled')) continue;
+        if (!isEffectivelyVisible(el)) continue;
+        if (isVisuallyHidden(el)) continue;
+
+        const restStyle = window.getComputedStyle(el);
+        if (restStyle.pointerEvents === 'none') continue;
+
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+
+        if (document.activeElement === el) {
+          el.blur();
+        }
+
+        const restAfterBlur = window.getComputedStyle(el);
+        const restOutlineStyle = restAfterBlur.outlineStyle;
+        const restOutlineWidth = restAfterBlur.outlineWidth;
+        const restBoxShadow = restAfterBlur.boxShadow;
+        const restBorderColor = restAfterBlur.borderColor;
+
+        el.focus({ preventScroll: true });
+        checkedCount += 1;
+
+        const focusStyle = window.getComputedStyle(el);
+        const focusOutlineWidthPx = parseFloat(focusStyle.outlineWidth || '0');
+        const outlineSuppressed =
+          focusStyle.outlineStyle === 'none' ||
+          focusStyle.outlineStyle === 'hidden' ||
+          focusOutlineWidthPx <= 0;
+        const hasFocusDelta =
+          focusStyle.outlineStyle !== restOutlineStyle ||
+          focusStyle.outlineWidth !== restOutlineWidth ||
+          focusStyle.boxShadow !== restBoxShadow ||
+          focusStyle.borderColor !== restBorderColor;
+
+        el.blur();
+
+        if (outlineSuppressed && !hasFocusDelta) {
+          issues.push({
+            rule: 'MISSING_FOCUS_RING',
+            severity: 'warn',
+            viewport: viewportWidth,
+            colorScheme,
+            selector: buildSelector(el),
+            message: 'Interactive element suppresses focus outline with no visual focus indicator.',
+            detail: `outline: ${focusStyle.outlineStyle} ${focusStyle.outlineWidth} with no box-shadow or border-color change on focus`,
+            delta: 'no ring',
+            hint: 'Add a visible :focus-visible outline (>= 3:1 contrast) or distinct box-shadow/border-color',
+            rect: toDocRect(rect),
+          });
+        }
+      }
+    } finally {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      if (
+        prevActive &&
+        prevActive !== document.body &&
+        prevActive !== document.documentElement &&
+        prevActive.isConnected
+      ) {
+        prevActive.focus({ preventScroll: true });
+      }
+      if (window.scrollX !== prevScrollX || window.scrollY !== prevScrollY) {
+        window.scrollTo(prevScrollX, prevScrollY);
+      }
+    }
+
+    // 13. SLOP_COPY (warn)
+    const SLOP_PHRASES = [
+      'lorem ipsum',
+      'acme corp',
+      'supercharge your',
+      'elevate your',
+      'unlock the power of',
+      'revolutionize your',
+      'seamless experience',
+    ];
+    const copyEls = Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6, p'));
+    for (const el of copyEls) {
+      if (!isEffectivelyVisible(el)) continue;
+      if (isVisuallyHidden(el)) continue;
+
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const lower = text.toLowerCase();
+
+      for (const phrase of SLOP_PHRASES) {
+        if (lower.includes(phrase)) {
+          issues.push({
+            rule: 'SLOP_COPY',
+            severity: 'warn',
+            viewport: viewportWidth,
+            colorScheme,
+            selector: buildSelector(el),
+            message: `Placeholder or cliché phrase detected ("${phrase}").`,
+            detail: `matched "${phrase}" in <${el.tagName.toLowerCase()}>`,
+            delta: `"${phrase}"`,
+            hint: 'Replace placeholder or generic AI filler with specific, plain-English copy',
+            rect: toDocRect(rect),
+          });
+        }
+      }
+    }
+  }
+
   return issues;
 }
 
@@ -958,7 +1249,7 @@ export function annotateIssues(issues: LayoutIssue[]): void {
     const tag = document.createElement('div');
     tag.textContent = `#${i + 1} ${issue.rule}`;
     const placeInsideTop = y < 22;
-    const labelLeft = Math.max(0, Math.min(x, docWidth - 180)) - x;
+    const labelLeft = Math.max(0, Math.min(x, docWidth - 190)) - x;
     tag.style.cssText = [
       'position: absolute',
       `top: ${placeInsideTop ? '2px' : '-20px'}`,

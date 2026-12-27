@@ -27,6 +27,7 @@ Options:
   --out <dir>          Output directory for screenshots (default: .rectlint)
   --viewports <list>   Comma-separated widths or WxH pairs (default: 375,1440)
   --dark               Also scan with colorScheme: 'dark'
+  --craft              Run opt-in anti-slop DOM craft checks (warnings)
   -h, --help           Show this help message
 
 Exit codes:
@@ -161,6 +162,7 @@ async function main(): Promise<void> {
         out: { type: 'string', default: '.rectlint' },
         viewports: { type: 'string', default: '375,1440' },
         dark: { type: 'boolean', default: false },
+        craft: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
     });
@@ -237,6 +239,7 @@ async function main(): Promise<void> {
         const issues = await page.evaluate(runLayoutChecks, {
           viewportWidth: config.width,
           colorScheme: config.colorScheme,
+          craft: parsed.values.craft,
         });
 
         let screenshotPath: string | undefined;

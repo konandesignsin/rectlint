@@ -14,15 +14,15 @@ Perform a comprehensive, non-destructive layout sweep across breakpoints and col
 ## Workflow
 
 1. **Confirm target(s)** — resolve the local `.html` file path(s) or running dev server URL(s). If multiple routes were requested, scan each one in sequence.
-2. **Run the full sweep** (3 breakpoints × 2 color schemes = 6 scans per target):
+2. **Run the full sweep** (3 breakpoints × 2 color schemes = 6 scans per target, with opt-in `--craft` warnings):
    ```bash
-   npx rectlint <url-or-html-file> --viewports 375,768,1440 --dark --agent
+   npx rectlint <url-or-html-file> --viewports 375,768,1440 --dark --craft --agent
    ```
    Use `--json` instead of `--agent` when aggregating many routes or counting unique selectors across viewports. Add `--screenshot` only if the user asked for annotated PNGs in `.rectlint/`.
 3. **Handle exit code `2`** — report invalid target, unreachable server, or missing browser error verbatim and stop. (Exit codes `0` and `1` both produce valid audit reports.)
 4. **Deduplicate and group findings by severity**:
    - **Errors** (fail build, exit `1`): `OVERFLOW_X`, `CLIPPED_TEXT`, `OVERLAP`, `BROKEN_IMAGE`, `INTERCEPTED_CLICK`.
-   - **Warnings** (advisory, exit `0`): `TAP_TARGET` (`<= 480px` only), `LOW_CONTRAST` (WCAG AA), `ASPECT_DISTORTION` (`> 20%` ratio delta).
+   - **Warnings** (advisory, exit `0`): `TAP_TARGET` (`<= 480px` only), `LOW_CONTRAST` (WCAG AA), `ASPECT_DISTORTION` (`> 20%` ratio delta), plus `--craft` rules (`WIDE_MEASURE`, `TINY_TEXT`, `FONT_SOUP`, `MISSING_FOCUS_RING`, `SLOP_COPY`).
    - Collapse identical `rule + selector` findings that appear in multiple viewports into one row listing affected tags (e.g. `[375px, 768px, 375px dark]`).
    - Flag dark-mode-only regressions explicitly (issues appearing only in `dark` scans).
 5. **Note craft issues (read-only)** — briefly scan the audited markup/CSS for high-signal craft concerns (arbitrary spacing off the `4px`/`8px` grid, body measure outside `45–75ch`, missing `:focus-visible` rings, harsh `#000`/`#fff` dark mode, excessive borders/shadows/badges, or cliché copy) without editing files.

@@ -19,7 +19,7 @@
 
 ## Why rectlint
 
-- **Complete design + verification suite** — pairs anti-slop design & craft skills (`rectlint-design`, `rectlint-craft`) with deterministic DOM verification skills (`rectlint-fix`, `rectlint-audit`, `rectlint-pr-gate`, `rectlint-triage`) so agents build intentional UI and prove it renders cleanly.
+- **Complete design + verification suite** — pairs 4 design/craft skills (`rectlint-design`, `rectlint-craft`, `rectlint-motion`, `rectlint-copy`) with 6 engineering/verification skills (`rectlint-responsive`, `rectlint-harden`, `rectlint-fix`, `rectlint-audit`, `rectlint-pr-gate`, `rectlint-triage`) and progressive-disclosure aesthetic anchors (`references/anchors.md`).
 - **Zero LLM cost** — pure deterministic DOM geometry and WCAG math running locally in headless Chromium. No vision API calls, no flaky screenshot guesses, no per-turn token burn.
 - **Zero browser bloat** — single runtime dependency (`playwright-core`). Auto-detects system Chrome or Edge before falling back to Playwright Chromium, reusing one browser instance across viewports.
 - **Zero false-positive noise** — every rule skips intentional CSS patterns (`text-overflow: ellipsis`, `sr-only`, sticky/fixed/absolute elements, `pointer-events: none`, inline links inside `<p>`/`<li>`, `object-fit: cover|contain|scale-down`, and text layered over `background-image`).
@@ -38,6 +38,9 @@ npx rectlint demo/broken.html --screenshot
 
 # Compact, token-efficient output for AI coding agents
 npx rectlint demo/broken.html --agent
+
+# Include opt-in anti-slop DOM craft warnings
+npx rectlint demo/broken.html --craft --agent
 ```
 
 Exact `--agent` output from `demo/broken.html` (exit code `1`):
@@ -64,17 +67,17 @@ When `--screenshot` is enabled, annotated PNGs are saved per viewport and color 
 
 ## Agent Skills
 
-Install the 6-skill design + deterministic DOM verification pack into your project (zero extra dependencies):
+Install the 10-skill Frontend Design + Deterministic Verification suite (including nested `references/anchors.md`) with zero extra dependencies:
 
 ```bash
-# Install all 6 skills into both .agents/skills/ and .claude/skills/
+# Install all 10 skills into both .agents/skills/ and .claude/skills/
 npx rectlint init
 
 # Filter by target directory or skill subset
 npx rectlint init --claude        # .claude/skills/ only
 npx rectlint init --agents        # .agents/skills/ only
-npx rectlint init --design-only   # rectlint-design + rectlint-craft
-npx rectlint init --lint-only     # fix, audit, pr-gate, triage
+npx rectlint init --design-only   # design, craft, motion, copy
+npx rectlint init --lint-only     # responsive, harden, fix, audit, pr-gate, triage
 npx rectlint init --force         # overwrite existing modified files
 ```
 
@@ -84,18 +87,32 @@ Or install via the cross-agent skills CLI:
 npx skills add konandesignsin/rectlint
 ```
 
-| Skill | Category | Trigger | What it does |
-| --- | --- | --- | --- |
-| `rectlint-design` | Design | New UI / redesign | Writes a design contract, bans AI-slop clichés, enforces plain-English microcopy, hands off to `rectlint` |
-| `rectlint-craft` | Design | Polish pass | Enforces `4px`/`8px` rhythm, `45–75ch` measure, dark-mode hierarchy, reduced motion, focus rings, subtraction pass |
-| `rectlint-fix` | Verify | Auto after UI/CSS edits | Runs `--agent`, maps selectors + pixel deltas to source, fixes root CSS/markup, loops up to 3 times |
-| `rectlint-audit` | Verify | Manual | Read-only sweep across `375px`, `768px`, and `1440px` in light + `--dark` mode, grouping layout bugs and craft notes |
-| `rectlint-pr-gate` | Verify | Manual (`disable-model-invocation: true`) | Checks `git diff` for changed routes/views, runs `rectlint`, fails pre-PR checks on regressions |
-| `rectlint-triage` | Verify | Manual | Investigates suspected false positives before changing CSS so intentional UI stays intact |
+### Suite Architecture
 
-Default install targets: `.agents/skills/` (Cursor, Codex, Copilot, Gemini CLI) and `.claude/skills/` (Claude Code). Existing modified files are preserved unless `--force` is passed. The legacy root [`SKILL.md`](./SKILL.md) remains intact for single-file setups.
+1. **Design & craft (`--design-only`)** — pick an anchor from `skills/rectlint-design/references/anchors.md`, lock tokens before coding, sharpen copy and motion, and subtract visual noise.
+2. **Engineering & resilience (`--lint-only`)** — build fluid mobile-first layouts and stress-test real-world data, zoom, and keyboard states.
+3. **Deterministic DOM verification (`--lint-only`)** — run headless Chromium geometry checks, audit multi-viewport regressions, gate PRs, and triage false positives.
+
+| Skill | Track | Trigger | What it does |
+| --- | --- | --- | --- |
+| `rectlint-design` | Design | New UI / redesign | Picks an anchor from `references/anchors.md`, locks tokens in a contract, bans AI-slop clichés |
+| `rectlint-craft` | Design | Polish pass | Enforces `4px`/`8px` rhythm, `45–75ch` measure, dark-mode hierarchy, focus rings, subtraction pass; verifies with `--craft` |
+| `rectlint-motion` | Design | Animation / states | GPU-composited `transform`/`opacity`, `120–240ms` budgets, interruptibility, `prefers-reduced-motion` |
+| `rectlint-copy` | Design | UI writing | Bans AI filler, enforces sentence case, active-verb CTAs, specific error/empty/loading states |
+| `rectlint-responsive` | Engineering | Fluid layout | `clamp()` scales, container queries, `>= 44x44px` targets, `min-width: 0` guards, safe-area padding |
+| `rectlint-harden` | Engineering | Resilience pass | Long strings, missing images, 0-item empty states, dense lists, skeletons, 200% zoom, keyboard nav |
+| `rectlint-fix` | Verify | Auto after UI/CSS edits | Runs `--agent`, maps selectors + deltas to source, fixes root CSS/markup, loops up to 3 times |
+| `rectlint-audit` | Verify | Manual | Read-only sweep across `375px`, `768px`, and `1440px` in light + `--dark` mode with `--craft` |
+| `rectlint-pr-gate` | Verify | Manual (`disable-model-invocation: true`) | Checks `git diff` for changed routes/views, runs `rectlint`, fails pre-PR checks on regressions |
+| `rectlint-triage` | Verify | Manual | Investigates suspected false positives against built-in guards so intentional UI stays intact |
+
+Default install targets: `.agents/skills/` (Cursor, Codex, Copilot, Gemini CLI) and `.claude/skills/` (Claude Code). Existing modified files (including nested `references/` files) are preserved unless `--force` is passed. The legacy root [`SKILL.md`](./SKILL.md) remains intact for single-file setups.
 
 ## Rules
+
+Default scans run **8 deterministic layout and accessibility rules** (5 errors, 3 warnings). Pass `--craft` to enable **5 additional warning-level craft checks** (13 rules total) without adding noise to default runs.
+
+### Default Rules (8)
 
 | Rule | Severity | Condition | False-Positive Guards |
 | --- | --- | --- | --- |
@@ -108,6 +125,18 @@ Default install targets: `.agents/skills/` (Cursor, Codex, Copilot, Gemini CLI) 
 | `LOW_CONTRAST` | `warn` | Text vs effective background below WCAG AA (`4.5:1` normal, `3.0:1` large/bold) | Skips any element with a non-`none` `backgroundImage` between the text and its opaque background; skips disabled controls |
 | `ASPECT_DISTORTION` | `warn` | Loaded visible `<img>` (`>= 24x24px`) with natural vs rendered ratio delta `> 20%` | Skips `object-fit: cover`, `contain`, and `scale-down`, unloaded images, and icons `< 24px` |
 
+### Opt-in `--craft` Rules (5)
+
+All `--craft` checks emit `warn` severity (exit code `0` unless a default error also fires) and appear in terminal, `--agent`, `--json`, and `--screenshot` output.
+
+| Rule | Severity | Condition | False-Positive Guards |
+| --- | --- | --- | --- |
+| `WIDE_MEASURE` | `warn` | Visible `<p>` on desktop (`viewport >= 1024px`) with `>= 120` chars whose content width exceeds `fontSize * 0.55 * 85` (`~85ch`) | Desktop-only (`>= 1024px`); skips short paragraphs (`< 120` chars), hidden nodes, and excludes padding/borders |
+| `TINY_TEXT` | `warn` | Visible multi-word `<p>`, `<li>`, `<td>`, `<dd>` with `fontSize < 12px`, or multi-line `<p>` (`contentHeight > fontSize * 1.8`) with numeric `lineHeight / fontSize < 1.25` | Skips single-word text, badges/pills/chips/tags/kickers/eyebrows, `[role="status"]`, `sup`, `sub`, `code`, `pre`, `kbd`, `samp`, and `line-height: normal` |
+| `FONT_SOUP` | `warn` | `> 3` distinct normalized primary `font-family` names across visible text elements (flagged once per viewport) | Ignores hidden, SVG, form-control, and empty-text nodes; normalizes quotes and casing |
+| `MISSING_FOCUS_RING` | `warn` | Interactive control (`a[href]`, `button`, `input:not([type="hidden"])`, `select`, `textarea`) that suppresses outline (`none`/`hidden`/`0px`) with no `outlineStyle`, `outlineWidth`, `boxShadow`, or `borderColor` delta on focus | Caps at 25 visible enabled controls; skips hidden/`disabled`/`pointer-events: none` nodes; restores blur, previous focus, and scroll position |
+| `SLOP_COPY` | `warn` | Visible `h1`–`h6` or `p` matching a case-insensitive phrase: `lorem ipsum`, `acme corp`, `supercharge your`, `elevate your`, `unlock the power of`, `revolutionize your`, `seamless experience` | Exact multi-word phrase matching on visible headings and paragraphs only; reports matched phrase and selector |
+
 ## CLI Flags
 
 | Flag | Default | Description |
@@ -118,6 +147,7 @@ Default install targets: `.agents/skills/` (Cursor, Codex, Copilot, Gemini CLI) 
 | `--out <dir>` | `.rectlint` | Output directory for screenshots |
 | `--viewports <list>` | `375,1440` | Comma-separated widths (`375,1440`) or `WxH` pairs (`375x812,1440x900`) |
 | `--dark` | `false` | Scan both `light` and `dark` `colorScheme` modes |
+| `--craft` | `false` | Run opt-in anti-slop DOM craft checks (5 warning-level rules) |
 | `-h, --help` | — | Show usage and exit `0` |
 
 ### Exit Codes

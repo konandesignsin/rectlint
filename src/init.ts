@@ -10,23 +10,30 @@ Usage:
 Options:
   --claude       Install into .claude/skills/ only
   --agents       Install into .agents/skills/ only
-  --lint-only    Install verification skills only (fix, audit, pr-gate, triage)
-  --design-only  Install design skills only (design, craft)
+  --lint-only    Install engineering/verification skills only (fix, audit, pr-gate, triage, responsive, harden)
+  --design-only  Install design/craft skills only (design, craft, motion, copy)
   --force        Overwrite existing modified skill files
   -h, --help     Show this help message
 
-By default, installs all 6 skills/rectlint-* into both .agents/skills/ and .claude/skills/.
+By default, installs all 10 skills/rectlint-* (including nested references/) into both .agents/skills/ and .claude/skills/.
 Existing modified files are never overwritten unless --force is passed.
 `;
 
 const LINT_SKILLS = new Set([
   'rectlint-audit',
   'rectlint-fix',
+  'rectlint-harden',
   'rectlint-pr-gate',
+  'rectlint-responsive',
   'rectlint-triage',
 ]);
 
-const DESIGN_SKILLS = new Set(['rectlint-craft', 'rectlint-design']);
+const DESIGN_SKILLS = new Set([
+  'rectlint-copy',
+  'rectlint-craft',
+  'rectlint-design',
+  'rectlint-motion',
+]);
 
 export interface InitOptions {
   claude: boolean;

@@ -6,7 +6,12 @@ export type RuleId =
   | 'INTERCEPTED_CLICK'
   | 'TAP_TARGET'
   | 'LOW_CONTRAST'
-  | 'ASPECT_DISTORTION';
+  | 'ASPECT_DISTORTION'
+  | 'WIDE_MEASURE'
+  | 'TINY_TEXT'
+  | 'FONT_SOUP'
+  | 'MISSING_FOCUS_RING'
+  | 'SLOP_COPY';
 
 export type Severity = 'error' | 'warn';
 
@@ -43,6 +48,7 @@ export interface ScanOptions {
   url: string;
   viewports: number[];
   dark: boolean;
+  craft: boolean;
   screenshot: boolean;
   outDir: string;
   agent: boolean;

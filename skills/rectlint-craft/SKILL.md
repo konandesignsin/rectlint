@@ -1,6 +1,6 @@
 ---
 name: rectlint-craft
-description: "Precision UI polish and visual restraint pass covering 4px/8px spacing rhythm, 45–75ch text measure, dark-mode surface hierarchy, restrained prefers-reduced-motion-safe animation, visible keyboard focus rings, and a final subtraction pass. When to use: after initial UI implementation or layout fixes when refining visual craft, hierarchy, spacing, dark mode, motion, or focus states. When NOT to use: choosing a visual direction from scratch (use rectlint-design), fixing hard DOM errors after edits (use rectlint-fix), running a read-only report (use rectlint-audit), pre-PR diff gating (use rectlint-pr-gate), or triaging false positives (use rectlint-triage)."
+description: "Precision UI polish and visual restraint pass covering 4px/8px spacing rhythm, 45–75ch text measure, dark-mode surface hierarchy, visible keyboard focus rings, and a final subtraction pass. When to use: after initial UI implementation or layout fixes when refining visual craft, hierarchy, spacing, dark mode, or focus states. When NOT to use: choosing a visual direction from scratch (use rectlint-design), animations or transitions (use rectlint-motion), microcopy writing (use rectlint-copy), responsive breakpoints (use rectlint-responsive), edge-case resilience (use rectlint-harden), fixing hard DOM errors (use rectlint-fix), read-only audits (use rectlint-audit), pre-PR diff gating (use rectlint-pr-gate), or triaging false positives (use rectlint-triage)."
 ---
 
 # rectlint-craft
@@ -23,40 +23,29 @@ Elevate working UI to restrained, high-craft precision without adding visual noi
    - Use subtle hairline borders or luminance shifts instead of heavy black drop shadows in dark mode.
    - Set `color-scheme: dark` on `<html>` (or dark container) so native controls and `rectlint`'s canvas fallback match.
 
-4. **Restrained, purposeful motion**
-   - Animate only `transform` and `opacity` for state changes (`120–220ms`, crisp ease-out).
-   - No bouncy springs or gratuitous fade-up/scroll-reveal animations on every card or section.
-   - Respect reduced motion:
-     ```css
-     @media (prefers-reduced-motion: reduce) {
-       *, *::before, *::after {
-         animation-duration: 0.01ms !important;
-         transition-duration: 0.01ms !important;
-       }
-     }
-     ```
-
-5. **Keyboard focus rings**
+4. **Keyboard focus rings**
    - Never remove focus outlines without a visible replacement.
    - Provide a consistent `:focus-visible` ring with `>= 3:1` contrast against adjacent surfaces and a clean `outline-offset` (e.g. `2px`) on every interactive control.
 
-6. **Subtraction pass (mandatory)**
+5. **Subtraction pass (mandatory)**
    - Walk each section and **remove at least one unnecessary border, shadow, divider, pill, or badge**.
    - Prefer whitespace, alignment, and type weight over nested boxes inside boxes.
 
+For transitions and reduced-motion rules, use `rectlint-motion`.
+
 ## Verify Craft Did Not Regress
 
-After polishing, re-run `rectlint` across viewports and dark mode:
+After polishing, re-run `rectlint` across viewports, dark mode, and opt-in craft checks:
 
 ```bash
-npx rectlint <url-or-html-file> --viewports 375,768,1440 --dark --agent
+npx rectlint <url-or-html-file> --viewports 375,768,1440 --dark --craft --agent
 ```
 
-If any error appears, hand off to `rectlint-fix` until exit code `0`.
+`--craft` surfaces 5 advisory warnings (`WIDE_MEASURE`, `TINY_TEXT`, `FONT_SOUP`, `MISSING_FOCUS_RING`, `SLOP_COPY`) without altering default layout/accessibility runs. If any error appears, hand off to `rectlint-fix` until exit code `0`.
 
 ## Summary
 
 Report briefly:
-- Spacing, measure, dark-mode, motion, and focus adjustments made.
+- Spacing, measure, dark-mode, and focus adjustments made.
 - What visual clutter was removed during the subtraction pass.
 - Final `rectlint` header line and exit code.

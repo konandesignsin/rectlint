@@ -51,7 +51,7 @@ export function formatHuman(result: ScanResult): string {
       const idx = c.dim(`#${String(i + 1).padEnd(2)}`);
       const vp = c.dim(formatViewportTag(issue));
 
-      lines.push(`  ${idx} ${badge}  ${c.bold(issue.rule.padEnd(17))} ${vp}  ${issue.selector}`);
+      lines.push(`  ${idx} ${badge}  ${c.bold(issue.rule.padEnd(18))} ${vp}  ${issue.selector}`);
       lines.push(`        ${c.dim(`${issue.detail}  |  ${issue.hint}`)}`);
     }
   }
