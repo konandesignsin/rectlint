@@ -25,7 +25,27 @@
 - **Zero false-positive noise** — every rule skips intentional CSS patterns (`text-overflow: ellipsis`, `sr-only`, sticky/fixed/absolute elements, `pointer-events: none`, inline links inside `<p>`/`<li>`, `object-fit: cover|contain|scale-down`, and text layered over `background-image`).
 ## Quick Start
 
+<<<<<<< HEAD
 Run directly against any local dev server, HTML file, or URL (no repo clone needed):
+=======
+Run directly against your local dev server with zero cloning:
+
+```bash
+# Compact, token-efficient output for AI coding agents
+npx rectlint http://localhost:3000 --agent
+
+# Include opt-in anti-slop DOM craft warnings
+npx rectlint http://localhost:3000 --craft --agent
+
+# Save annotated full-page screenshots to .rectlint/375.png and .rectlint/1440.png
+npx rectlint http://localhost:3000 --screenshot
+
+# Install the 10-skill suite into .agents/skills/ and .claude/skills/
+npx rectlint init
+```
+
+Or try the local demo fixture:
+>>>>>>> 2b1680c (docs: lead Quick Start with npx and add requirements/license)
 
 ```bash
 # Compact, token-efficient output for AI coding agents
@@ -173,7 +193,8 @@ npm run build
 npm test
 ```
 
-## License
+## Requirements & License
 
+Requires Node.js `>= 18` (`engines.node` in [package.json](./package.json)) and a Chromium-based browser (auto-detected).
 [MIT](./LICENSE) © 2026 Niyaz N 
 
