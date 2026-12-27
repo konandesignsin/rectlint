@@ -1,6 +1,6 @@
 <div align="center">
 
-# rectlint
+# RECTLINT
 
 **Give your coding agent eyes—without paying for vision tokens.**
 
